@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S&P 500 Valuation Analysis Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #1a1b2e 0%, #16213e 50%, #0f172a 100%);
+            color: #f8fafc;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #2563eb 100%);
+            padding: 40px 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            border-bottom: 3px solid #3b82f6;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+        
+        .header-content {
+            position: relative;
+            z-index: 2;
+        }
+        
+        .header h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin-bottom: 15px;
+            position: relative;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header .subtitle {
+            font-size: 1.5rem;
+            color: #ffffff;
+            font-weight: 500;
+            position: relative;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        
+        .valuation-alert {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+            border: 2px solid #fecaca;
+            border-radius: 16px;
+            padding: 25px;
+            margin: 30px auto;
+            max-width: 800px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(220, 38, 38, 0.3);
+        }
+        
+        .alert-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #fecaca;
+            margin-bottom: 10px;
+        }
+        
+        .alert-text {
+            font-size: 1.1rem;
+            color: #ffffff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.7);
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 30px;
+        }
+        
+        .metrics-overview {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #1e293b, #334155);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+        
+        .metric-card.overvalued {
+            border-color: #ef4444;
+            background: linear-gradient(135deg, #7f1d1d, #991b1b);
+        }
+        
+        .metric-card.extreme {
+            border-color: #ef4444;
+            background: linear-gradient(135deg, #991b1b, #b91c1c);
+            animation: pulse-red 2s infinite;
+        }
+        
+        .metric-card.positive {
+            border-color: #22c55e;
+            background: linear-gradient(135deg, #14532d, #166534);
+        }
+        
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.7); }
+        }
+        
+        .metric-title {
+            font-size: 1rem;
+            color: #e2e8f0;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+        
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+        
+        .metric-card.overvalued .metric-value,
+        .metric-card.extreme .metric-value {
+            color: #fef2f2;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        
+        .metric-card.positive .metric-value {
+            color: #86efac;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        
+        .metric-card:not(.overvalued):not(.extreme):not(.positive) .metric-value {
+            color: #dbeafe;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+        }
+        
+        .metric-comparison {
+            font-size: 0.9rem;
+            color: #cbd5e1;
+            font-weight: 500;
+        }
+        
+        .danger-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ef4444;
+            color: #ffffff;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .positive-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #22c55e;
+            color: #ffffff;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .caption {
+            background: rgba(0,0,0,0.4);
+            padding: 12px 16px;
+            margin-top: 15px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            text-align: center;
+            line-height: 1.4;
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .eps-forecast-section {
+            background: linear-gradient(135deg, #1e1b4b, #312e81);
+            border-radius: 20px;
+            padding: 35px;
+            margin-bottom: 40px;
+            border: 2px solid #6366f1;
+        }
+        
+        .eps-forecast-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 25px;
+            color: #ffffff;
+            text-align: center;
+        }
+        
+        .eps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .eps-card {
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            border: 2px solid #6366f1;
+        }
+        
+        .eps-year {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #a5b4fc;
+            margin-bottom: 10px;
+        }
+        
+        .eps-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 8px;
+        }
+        
+        .eps-growth {
+            font-size: 1rem;
+            color: #86efac;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        
+        .chart-container {
+            background: linear-gradient(135deg, #1e293b, #334155);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+            border: 1px solid rgba(203, 213, 225, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .chart-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.4);
+        }
+        
+        .chart-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 25px;
+            color: #ffffff;
+            text-align: center;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        
+        canvas {
+            max-height: 400px;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2.5rem; }
+            .container { padding: 20px; }
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <h1>S&P 500 VALUATION ANALYSIS</h1>
+            <div class="subtitle">Investment Decision Support Dashboard - Data as of August 11, 2025 @ 10:58 AM</div>
+        </div>
+    </div>
+    
+    <div class="valuation-alert">
+        <div class="alert-title">🚨 OVERVALUATION ALERT</div>
+        <div class="alert-text">S&P 500 trading at 24.0x 2025 earnings (+43% above avg), but 21.0x 2026 earnings (+25% above avg)</div>
+        <div class="caption">Market appears overvalued on near-term metrics but more reasonable when considering 2026 earnings growth potential</div>
+    </div>
+    
+    <div class="container">
+        <!-- Key Metrics Overview -->
+        <div class="metrics-overview">
+            <div class="metric-card">
+                <div class="metric-title">Current Level</div>
+                <div class="metric-value">6,387</div>
+                <div class="metric-comparison">As of August 11, 2025 @ 10:58 AM</div>
+                <div class="caption">Real-time S&P 500 index level representing the weighted average of 500 large-cap US stocks</div>
+            </div>
+            
+            <div class="metric-card overvalued">
+                <div class="danger-indicator">ELEVATED</div>
+                <div class="metric-title">Forward P/E (2025)</div>
+                <div class="metric-value">24.0x</div>
+                <div class="metric-comparison">vs 25-Year Avg: 16.8x (+43%)</div>
+                <div class="caption">Market trading at 43% premium to historical average, suggesting significant overvaluation based on 2025 earnings</div>
+            </div>
+            
+            <div class="metric-card overvalued">
+                <div class="metric-title">Forward P/E (2026)</div>
+                <div class="metric-value">21.0x</div>
+                <div class="metric-comparison">vs 25-Year Avg: 16.8x (+25%)</div>
+                <div class="caption">Still overvalued but more reasonable when considering expected 2026 earnings growth, premium reduced to 25%</div>
+            </div>
+            
+            <div class="metric-card extreme">
+                <div class="danger-indicator">STRETCHED</div>
+                <div class="metric-title">Shiller CAPE</div>
+                <div class="metric-value">34.3x</div>
+                <div class="metric-comparison">vs Historical Avg: 20.5x (+67%)</div>
+                <div class="caption">Cyclically-adjusted P/E ratio at extreme levels, historically associated with poor long-term returns</div>
+            </div>
+            
+            <div class="metric-card positive">
+                <div class="positive-indicator">GROWTH</div>
+                <div class="metric-title">2025 EPS Estimate</div>
+                <div class="metric-value">$266.39</div>
+                <div class="metric-comparison">YoY Growth: +10.3%</div>
+                <div class="caption">Strong double-digit earnings growth expected for 2025, supporting higher valuations despite elevated multiples</div>
+            </div>
+            
+            <div class="metric-card positive">
+                <div class="positive-indicator">GROWTH</div>
+                <div class="metric-title">2026 EPS Estimate</div>
+                <div class="metric-value">$304.89</div>
+                <div class="metric-comparison">YoY Growth: +14.5%</div>
+                <div class="caption">Accelerating earnings growth projected for 2026, providing fundamental support for current market levels</div>
+            </div>
+        </div>
+        
+        <!-- New EPS Forecast Section -->
+        <div class="eps-forecast-section">
+            <h3 class="eps-forecast-title">📊 EPS GROWTH TRAJECTORY</h3>
+            
+            <div class="eps-grid">
+                <div class="eps-card">
+                    <div class="eps-year">2024 Actual</div>
+                    <div class="eps-value">$241.50</div>
+                    <div class="eps-growth">Base Year</div>
+                    <div class="caption">Reported full-year earnings serving as baseline for growth projections</div>
+                </div>
+                
+                <div class="eps-card">
+                    <div class="eps-year">2025 Estimate</div>
+                    <div class="eps-value">$266.39</div>
+                    <div class="eps-growth">+10.3% Growth</div>
+                    <div class="caption">Solid earnings growth expected despite economic uncertainties and margin pressures</div>
+                </div>
+                
+                <div class="eps-card">
+                    <div class="eps-year">2026 Estimate</div>
+                    <div class="eps-value">$304.89</div>
+                    <div class="eps-growth">+14.5% Growth</div>
+                    <div class="caption">Accelerating growth trajectory driven by productivity gains and economic expansion</div>
+                </div>
+            </div>
+            
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <div class="chart-title">EPS Growth Trajectory 2024-2026</div>
+                    <canvas id="epsGrowthChart"></canvas>
+                    <div class="caption">Quarterly progression showing steady earnings acceleration with both annual milestones and quarterly run-rates</div>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="chart-title">2026 Quarterly EPS Breakdown</div>
+                    <canvas id="quarterly2026Chart"></canvas>
+                    <div class="caption">Expected quarterly earnings distribution for 2026 showing typical seasonal patterns with Q4 strength</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Main Charts Section -->
+        <div class="charts-grid">
+            <div class="chart-container">
+                <div class="chart-title">S&P 500 P/E Ratio: 2019-2026E</div>
+                <canvas id="historicalPEChart"></canvas>
+                <div class="caption">Historical P/E trends showing current elevated levels relative to long-term average, with expected normalization by 2026</div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Fair Value Based on 2025 vs 2026 EPS</div>
+                <canvas id="fairValueChart"></canvas>
+                <div class="caption">Valuation scenarios across different P/E multiples, highlighting how 2026 earnings growth improves fair value calculations</div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Valuation Targets Based on 2026 EPS</div>
+                <canvas id="valuation2026Chart"></canvas>
+                <div class="caption">Price targets using 2026 earnings estimates across bear, fair, and bull case P/E multiples with current level comparison</div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">Forward Returns After High Valuations</div>
+                <canvas id="forwardReturnsChart"></canvas>
+                <div class="caption">Historical relationship between starting P/E ratios and subsequent 3-year returns, with current market positioning</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Wait for DOM to load
+        window.addEventListener('DOMContentLoaded', (event) => {
+            // Chart.js defaults
+            Chart.defaults.color = '#ffffff';
+            Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+            Chart.defaults.font.family = "'Inter', 'Segoe UI', sans-serif";
+            
+            // EPS Growth Chart
+            const epsGrowthCtx = document.getElementById('epsGrowthChart');
+            if (epsGrowthCtx) {
+                new Chart(epsGrowthCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['2024', 'Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', '2025', 'Q1 2026', 'Q2 2026', 'Q3 2026', 'Q4 2026', '2026'],
+                        datasets: [{
+                            label: 'Annual EPS',
+                            data: [241.50, null, null, null, null, 266.39, null, null, null, null, 304.89],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4,
+                            spanGaps: true,
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        }, {
+                            label: 'Quarterly Run Rate',
+                            data: [null, 258.65, 266.39, 271.03, 274.73, null, 279.60, 295.80, 308.92, 317.32, null],
+                            borderColor: '#22c55e',
+                            borderDash: [5, 5],
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.4,
+                            pointRadius: 3,
+                            pointHoverRadius: 5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { 
+                                    color: '#ffffff',
+                                    font: { size: 12 }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleColor: '#ffffff',
+                                bodyColor: '#ffffff',
+                                borderColor: '#3b82f6',
+                                borderWidth: 1
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { 
+                                    color: '#ffffff',
+                                    font: { size: 11 }
+                                }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { 
+                                    color: '#ffffff',
+                                    font: { size: 11 },
+                                    callback: function(value) {
+                                        return '$' + value;
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'EPS ($)',
+                                    color: '#ffffff'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // 2026 Quarterly Chart
+            const quarterly2026Ctx = document.getElementById('quarterly2026Chart');
+            if (quarterly2026Ctx) {
+                new Chart(quarterly2026Ctx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Q1 2026', 'Q2 2026', 'Q3 2026', 'Q4 2026'],
+                        datasets: [{
+                            label: '2026 Quarterly EPS',
+                            data: [69.90, 73.95, 77.23, 79.33],
+                            backgroundColor: [
+                                'rgba(59, 130, 246, 0.7)',
+                                'rgba(99, 102, 241, 0.7)',
+                                'rgba(139, 92, 246, 0.7)',
+                                'rgba(168, 85, 247, 0.7)'
+                            ],
+                            borderColor: [
+                                '#3b82f6',
+                                '#6366f1',
+                                '#8b5cf6',
+                                '#a855f7'
+                            ],
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#ffffff' }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': $' + context.parsed.y.toFixed(2);
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { color: '#ffffff' }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { 
+                                    color: '#ffffff',
+                                    callback: function(value) {
+                                        return '$' + value;
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'EPS ($)',
+                                    color: '#ffffff'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Historical P/E Chart
+            const historicalPECtx = document.getElementById('historicalPEChart');
+            if (historicalPECtx) {
+                new Chart(historicalPECtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['2019', '2020', '2021', '2022', '2023', '2024', 'Q1 25', 'Q2 25', 'Aug 25', 'Q4 25E', '2026E'],
+                        datasets: [{
+                            label: 'S&P 500 P/E Ratio',
+                            data: [20.6, 24.7, 24.5, 18.5, 20.5, 25.2, 21.1, 22.5, 24.0, 22.8, 21.0],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6
+                        }, {
+                            label: 'Historical Average (16.8x)',
+                            data: new Array(11).fill(16.8),
+                            borderColor: '#94a3b8',
+                            borderDash: [10, 5],
+                            borderWidth: 2,
+                            fill: false,
+                            pointRadius: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#ffffff' }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)'
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { color: '#ffffff' }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { 
+                                    color: '#ffffff',
+                                    callback: function(value) {
+                                        return value + 'x';
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'P/E Ratio',
+                                    color: '#ffffff'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Fair Value Chart
+            const fairValueCtx = document.getElementById('fairValueChart');
+            if (fairValueCtx) {
+                new Chart(fairValueCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['Bear (15x)', 'Conservative (18x)', 'Fair (20x)', 'Current (24x/21x)', 'Bull (25x)'],
+                        datasets: [{
+                            label: '2025 Fair Value (EPS: $266.39)',
+                            data: [3996, 4795, 5328, 6387, 6660],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 3,
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        }, {
+                            label: '2026 Fair Value (EPS: $304.89)',
+                            data: [4573, 5488, 6098, 6387, 7622],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 3,
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#ffffff' }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': ' + context.parsed.y.toLocaleString();
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { color: '#ffffff' }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { 
+                                    color: '#ffffff',
+                                    callback: function(value) {
+                                        return value.toLocaleString();
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'S&P 500 Fair Value',
+                                    color: '#ffffff'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Valuation based on 2026 EPS
+            const valuation2026Ctx = document.getElementById('valuation2026Chart');
+            if (valuation2026Ctx) {
+                new Chart(valuation2026Ctx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Bear (12x)', 'Conservative (15x)', 'Historical (16.2x)', 'Fair (18x)', 'Growth (20x)', 'Current (21x)', 'Bull (22x)'],
+                        datasets: [{
+                            label: 'S&P 500 Target Based on 2026 EPS ($304.89)',
+                            data: [3659, 4573, 4939, 5488, 6098, 6387, 6708],
+                            backgroundColor: function(context) {
+                                const value = context.parsed.y;
+                                if (value < 4500) return 'rgba(239, 68, 68, 0.7)';
+                                if (value < 5500) return 'rgba(245, 158, 11, 0.7)';
+                                if (value < 6100) return 'rgba(59, 130, 246, 0.7)';
+                                if (value === 6387) return 'rgba(168, 85, 247, 0.7)';
+                                return 'rgba(34, 197, 94, 0.7)';
+                            },
+                            borderColor: function(context) {
+                                const value = context.parsed.y;
+                                if (value < 4500) return '#dc2626';
+                                if (value < 5500) return '#f59e0b';
+                                if (value < 6100) return '#3b82f6';
+                                if (value === 6387) return '#a855f7';
+                                return '#22c55e';
+                            },
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#ffffff' }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                callbacks: {
+                                    label: function(context) {
+                                        const current = 6387;
+                                        const target = context.parsed.y;
+                                        const pct = ((target - current) / current * 100).toFixed(1);
+                                        return [
+                                            'Target: ' + target.toLocaleString(),
+                                            'Change: ' + (pct > 0 ? '+' : '') + pct + '%'
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { color: '#ffffff' }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { 
+                                    color: '#ffffff',
+                                    callback: function(value) {
+                                        return value.toLocaleString();
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'S&P 500 Price Target',
+                                    color: '#ffffff'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Forward Returns Chart
+            const forwardReturnsCtx = document.getElementById('forwardReturnsChart');
+            if (forwardReturnsCtx) {
+                new Chart(forwardReturnsCtx.getContext('2d'), {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Historical Data Points',
+                            data: [
+                                {x: 15, y: 12}, {x: 18, y: 8}, {x: 22, y: 4}, {x: 25, y: -2}, 
+                                {x: 28, y: -8}, {x: 32, y: -15}, {x: 35, y: -20}, {x: 40, y: -25}
+                            ],
+                            backgroundColor: 'rgba(220, 38, 38, 0.6)',
+                            borderColor: '#dc2626',
+                            pointRadius: 5
+                        }, {
+                            label: 'Current 2025 P/E (24.0x)',
+                            data: [{x: 24.0, y: -1}],
+                            backgroundColor: '#fbbf24',
+                            borderColor: '#f59e0b',
+                            pointRadius: 10
+                        }, {
+                            label: '2026 Forward P/E (21.0x)',
+                            data: [{x: 21.0, y: 4.5}],
+                            backgroundColor: '#10b981',
+                            borderColor: '#059669',
+                            pointRadius: 10
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#ffffff' }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)'
+                            }
+                        },
+                        scales: {
+                            x: { 
+                                title: { 
+                                    display: true, 
+                                    text: 'Starting P/E Ratio', 
+                                    color: '#ffffff' 
+                                },
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { color: '#ffffff' }
+                            },
+                            y: { 
+                                title: { 
+                                    display: true, 
+                                    text: '3-Year Annualized Return (%)', 
+                                    color: '#ffffff' 
+                                },
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                ticks: { 
+                                    color: '#ffffff',
+                                    callback: function(value) {
+                                        return value + '%';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+    
+    <!-- Contact Section -->
+    <div style="background: linear-gradient(135deg, #2563eb, #1e40af); border-radius: 15px; padding: 25px; margin: 30px auto; max-width: 1600px; text-align: center; border: 2px solid #60a5fa;">
+        <p style="font-size: 1.1rem; color: #ffffff; margin: 0;">
+            <strong>Have questions about investing, geoeconomics, or wealth strategy?</strong> You're invited to an informal Q&A — email your questions to <a href="mailto:askchip@1db.com" style="color: #93c5fd; text-decoration: underline;">askchip@1db.com</a> and we'll share perspectives. We look forward to hearing from you.
+        </p>
+        <div class="caption">Direct access to investment expertise for personalized market insights and strategic wealth management guidance</div>
+    </div>
+    
+    <!-- Important Disclaimer (Small at very end) -->
+    <div style="padding: 15px; text-align: center;">
+        <p style="color: #64748b; font-size: 0.75rem; line-height: 1.4;">
+            <span style="font-weight: 600;">Important Disclaimer:</span> The opinions made herein are for informational purposes and are not recommendations to any person to buy or sell any securities. The information is deemed to be reliable but its accuracy and completeness are not guaranteed. 1st Discount Brokerage does not accept any liability for the use of this column. Readers of this column who buy or sell securities based on the information in this column are solely responsible for their actions. Investors/traders are advised to satisfy themselves before making any investment. Nothing published on this site/article should be considered as investment advice. It's not an offer to buy or sell any security. Readers are solely responsible for their profits or losses.
+        </p>
+        <div class="caption">Standard financial disclaimer ensuring readers understand the educational nature of this analysis and their responsibility for investment decisions</div>
+    </div>
+</body>
+</html>
